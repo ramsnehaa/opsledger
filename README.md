@@ -36,5 +36,3 @@ Then open `http://127.0.0.1:8000` in your browser.
 - `POST /execute_refund` — Execute an approved refund with idempotency key
 - `POST /chat` — Multi-turn chat endpoint
 
-## Post-Mortem (Write Yourself)
-_Add your own notes here if you build and run evals later._
