@@ -2,7 +2,6 @@
 
 Minimal multi-turn support and refund assistant implementing **Part A (Knowledge base & citations)** and **Part B (Tools & rules in code)** of the Antbox AI Engineer Take-Home Assignment.
 
-> Scope note: This repository intentionally implements Parts A & B (35 marks) plus a basic working UI with no external API key required. Chaos Mode / injection suite (Part C), automated evals (Part D), and Stretch items are not implemented here.
 
 ## What Is Included
 - **Part A — Knowledge base & citations (15 marks)**
