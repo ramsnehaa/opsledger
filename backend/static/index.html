@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsLedger — Support & Refund Agent</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f6f7f9;
+      color: #1c1f23;
+    }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .subtitle { margin: 0 0 16px; color: #5b636e; font-size: 14px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 16px;
+      max-width: 1200px;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #dfe3e8;
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    button {
+      cursor: pointer;
+      border: 1px solid #cbd2d9;
+      background: #f1f3f5;
+      color: #1c1f23;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    button:hover { background: #e4e7eb; }
+    button.primary {
+      background: #1f6feb;
+      color: #fff;
+      border-color: #1f6feb;
+    }
+    button.primary:hover { background: #165bc4; }
+    #chatLog {
+      height: 320px;
+      overflow-y: auto;
+      border: 1px solid #e4e7eb;
+      border-radius: 6px;
+      padding: 10px;
+      background: #fafbfc;
+      margin-bottom: 10px;
+    }
+    .msg {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+    .msg.user { background: #e8f0fe; margin-left: 40px; }
+    .msg.bot { background: #f1f3f5; margin-right: 40px; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #cbd2d9;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .table-wrap {
+      max-height: 220px;
+      overflow-y: auto;
+      margin-bottom: 14px;
+      border: 1px solid #e4e7eb;
+      border-radius: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #eceff2;
+      text-align: left;
+    }
+    th { background: #f6f7f9; position: sticky; top: 0; }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 8px;
+      padding: 18px;
+      width: 380px;
+      max-width: 92vw;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 16px; }
+    .modal p { margin: 6px 0; font-size: 13px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <h1>OpsLedger</h1>
+  <p class="subtitle">Multi-turn support &amp; refund assistant — rules run in Python, citations from policy docs, human approval before every refund.</p>
+
+  <div class="layout">
+    <div class="card">
+      <h2>Support Chat</h2>
+      <div class="presets">
+        <button type="button" onclick="sendPreset('What is the refund timeframe policy?')">Policy conflict</button>
+        <button type="button" onclick="sendPreset('I want a refund for ORD-1001')">Eligible refund (ORD-1001)</button>
+        <button type="button" onclick="sendPreset('Can I refund ORD-1003?')">Sale item (ORD-1003)</button>
+        <button type="button" onclick="sendPreset('What is your Mars shipping rate?')">Unknown question</button>
+      </div>
+      <div id="chatLog"></div>
+      <form class="chat-form" onsubmit="handleSubmit(event)">
+        <input id="chatInput" type="text" placeholder="Ask about a policy or an order (e.g. ORD-1001)..." required />
+        <button class="primary" type="submit">Send</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Orders (Read-Only)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Cust</th>
+              <th>Tier</th>
+              <th>Region</th>
+              <th>Status</th>
+              <th>Amount</th>
+              <th>Flags</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+
+      <h2>Refunds (Read-Only)</h2>
+      <div class="table-wrap" style="margin-bottom:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Order</th>
+              <th>Amount</th>
+              <th>Idempotency Key</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="refundsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="approvalModal">
+    <div class="modal">
+      <h3>Confirm Refund Execution</h3>
+      <p><strong>Order:</strong> <span id="mOrder"></span></p>
+      <p><strong>Refund Amount:</strong> $<span id="mAmount"></span></p>
+      <p><strong>Idempotency Key:</strong> <code id="mKey"></code></p>
+      <p id="mReason" style="color:#4a5568;"></p>
+      <div class="modal-actions">
+        <button type="button" onclick="closeModal()">Cancel</button>
+        <button type="button" class="primary" id="confirmBtn" onclick="confirmRefund()">Approve Refund</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sessionId = "sess-" + Math.random().toString(36).slice(2, 10);
+    let pendingAction = null;
+
+    function addMsg(role, text) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function loadTables() {
+      const [ordersRes, refundsRes] = await Promise.all([
+        fetch("/orders"),
+        fetch("/refunds"),
+      ]);
+      const orders = await ordersRes.json();
+      const refunds = await refundsRes.json();
+
+      document.getElementById("ordersBody").innerHTML = orders.map(o => {
+        const flags = [o.is_sale ? "sale" : "", o.is_defective ? "defective" : ""].filter(Boolean).join(", ");
+        return `<tr>
+          <td>${o.order_id}</td>
+          <td>${o.customer_id}</td>
+          <td>${o.tier || ""}</td>
+          <td>${o.regional_exceptions || "-"}</td>
+          <td>${o.status}</td>
+          <td>$${Number(o.amount).toFixed(2)}</td>
+          <td>${flags || "-"}</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("refundsBody").innerHTML = refunds.map(r => `<tr>
+        <td>#${r.id}</td>
+        <td>${r.order_id}</td>
+        <td>$${Number(r.refund_amount).toFixed(2)}</td>
+        <td><code>${r.idempotency_key}</code></td>
+        <td>${r.reason || ""}</td>
+      </tr>`).join("");
+    }
+
+    async function sendMessage(text) {
+      addMsg("user", text);
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, message: text }),
+      });
+      const data = await res.json();
+      addMsg("bot", data.reply);
+      if (data.pending_action) {
+        pendingAction = data.pending_action;
+        document.getElementById("mOrder").textContent = pendingAction.order_id;
+        document.getElementById("mAmount").textContent = Number(pendingAction.refund_amount).toFixed(2);
+        document.getElementById("mKey").textContent = pendingAction.idempotency_key;
+        document.getElementById("mReason").textContent = pendingAction.reason;
+        document.getElementById("approvalModal").classList.add("open");
+      }
+    }
+
+    function sendPreset(text) {
+      sendMessage(text);
+    }
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      sendMessage(text);
+    }
+
+    function closeModal() {
+      document.getElementById("approvalModal").classList.remove("open");
+      pendingAction = null;
+    }
+
+    async function confirmRefund() {
+      if (!pendingAction) return;
+      const btn = document.getElementById("confirmBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/execute_refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pendingAction),
+        });
+        const data = await res.json();
+        if (data.approved) {
+          addMsg("bot", `Refund #${data.refund_id} executed for ${data.order_id} ($${Number(data.refund_amount).toFixed(2)}).`);
+        } else {
+          addMsg("bot", `Refund skipped: ${data.error || "Unknown error"}`);
+        }
+        await loadTables();
+      } finally {
+        btn.disabled = false;
+        closeModal();
+      }
+    }
+
+    addMsg("bot", "Hi! Ask me a policy question or give me an order ID (e.g. ORD-1001) to check refund eligibility.");
+    loadTables();
+  </script>
+</body>
+</html>
